@@ -36,23 +36,23 @@ typedef struct {
 } KinematicsDelta3DOFLinear_t;
 
 // Khởi tạo đối tượng robot với các thông số hình học và tính trước bảng cache tọa độ
-KinematicsDelta3DOFLinear_Status_t KinematicsDelta3DOFLinear_Init(KinematicsDelta3DOFLinear_t *self,
-                                                        Kinematics_Float_t rangeBase,
-                                                        Kinematics_Float_t rangeEffector,
-                                                        Kinematics_Float_t rangeArm);
+uint8_t KinematicsDelta3DOFLinear_Init(KinematicsDelta3DOFLinear_t *self,
+                                       Kinematics_Float_t rangeBase,
+                                       Kinematics_Float_t rangeEffector,
+                                       Kinematics_Float_t rangeArm);
 
 // Cập nhật bán kính đế và tính lại các tham số hình học phụ thuộc
-KinematicsDelta3DOFLinear_Status_t KinematicsDelta3DOFLinear_SetRangeBase(KinematicsDelta3DOFLinear_t *self, Kinematics_Float_t rangeBase);
+uint8_t KinematicsDelta3DOFLinear_SetRangeBase(KinematicsDelta3DOFLinear_t *self, Kinematics_Float_t rangeBase);
 // Lấy giá trị bán kính đế hiện tại của đối tượng robot
 Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeBase(const KinematicsDelta3DOFLinear_t *self);
 
 // Cập nhật bán kính đầu công tác và tính lại các tham số hình học phụ thuộc
-KinematicsDelta3DOFLinear_Status_t KinematicsDelta3DOFLinear_SetRangeEffector(KinematicsDelta3DOFLinear_t *self, Kinematics_Float_t rangeEffector);
+uint8_t KinematicsDelta3DOFLinear_SetRangeEffector(KinematicsDelta3DOFLinear_t *self, Kinematics_Float_t rangeEffector);
 // Lấy giá trị bán kính đầu công tác hiện tại của đối tượng robot
 Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeEffector(const KinematicsDelta3DOFLinear_t *self);
 
 // Cập nhật chiều dài tay thụ động
-KinematicsDelta3DOFLinear_Status_t KinematicsDelta3DOFLinear_SetRangeArm(KinematicsDelta3DOFLinear_t *self, Kinematics_Float_t rangeArm);
+uint8_t KinematicsDelta3DOFLinear_SetRangeArm(KinematicsDelta3DOFLinear_t *self, Kinematics_Float_t rangeArm);
 // Lấy giá trị chiều dài tay thụ động hiện tại của đối tượng robot
 Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeArm(const KinematicsDelta3DOFLinear_t *self);
 

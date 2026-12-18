@@ -1,5 +1,6 @@
 #include <kinematics_delta_3dof_linear.h>
 #include <stddef.h>
+#include <stdint.h>
 #include "kinematics_math.h"
 
 const static int8_t _ROBOT_DELTA_3DOF_PHI[3] = {0, 120, -120};
@@ -25,20 +26,58 @@ static void KinematicsDelta3DOFLinear_UpdateCache(KinematicsDelta3DOFLinear_t *s
     self->internal.virtualJy[2] = -self->internal.virtualJx[0] * _sin120;
 }
 
-KinematicsDelta3DOFLinear_Status_t KinematicsDelta3DOFLinear_Init(KinematicsDelta3DOFLinear_t *self,
-                                                        Kinematics_Float_t rangeBase,
+// Kiểm tra đầy đủ tính hợp lệ số học và hình học của bộ tham số robot Delta 3DOF Linear
+static uint8_t KinematicsDelta3DOFLinear_ValidateParams(Kinematics_Float_t rangeBase,
                                                         Kinematics_Float_t rangeEffector,
                                                         Kinematics_Float_t rangeArm) {
+    // Chặn các giá trị không hữu hạn (NaN hoặc +/-Inf)
+    if (!isfinite(rangeBase) || !isfinite(rangeEffector) || !isfinite(rangeArm)) {
+        // Trả về lỗi đối số không hợp lệ
+        return KINEMATICS_ERROR_INVALID_ARGUMENTS;
+    }
+
+    // Kiểm tra các kích thước hình học cơ bản không âm và dương hợp lý
+    if ((rangeBase <= KF(0.0)) || (rangeEffector < KF(0.0)) || (rangeArm <= KF(0.0))) {
+        // Trả về lỗi tham số không hợp lệ
+        return KINEMATICS_ERROR_INVALID_PARAM;
+    }
+
+    // Tính bán kính hiệu dụng từ tâm đế tới tâm đầu công tác (R = a - b)
+    const Kinematics_Float_t effectiveRadius = rangeBase - rangeEffector;
+
+    // Đảm bảo bán kính đế lớn hơn bán kính đầu công tác để tránh chập 3 khớp ảo (chia 0 ở FK)
+    if (effectiveRadius <= KINEMATICS_EPS_SCALE) {
+        // Trả về lỗi tham số hình học suy biến
+        return KINEMATICS_ERROR_INVALID_PARAM;
+    }
+
+    // Đảm bảo tay thụ động dài hơn bán kính hiệu dụng để tồn tại vùng làm việc quanh tâm (tránh singularity)
+    if (rangeArm <= (effectiveRadius + KINEMATICS_EPS_SCALE)) {
+        // Trả về lỗi tham số không tạo được vùng làm việc hợp lệ
+        return KINEMATICS_ERROR_INVALID_PARAM;
+    }
+
+    // Bộ tham số thỏa mãn đầy đủ điều kiện hình học của robot
+    return KINEMATICS_ERROR_NONE;
+}
+
+uint8_t KinematicsDelta3DOFLinear_Init(KinematicsDelta3DOFLinear_t *self,
+                                       Kinematics_Float_t rangeBase,
+                                       Kinematics_Float_t rangeEffector,
+                                       Kinematics_Float_t rangeArm) {
     // Kiểm tra con trỏ đối tượng đầu vào
     if (self == NULL) {
         // Trả về lỗi con trỏ NULL
         return KINEMATICS_ERROR_INVALID_ARGUMENTS;
     }
 
-    // Kiểm tra tính hợp lệ vật lý của các kích thước hình học
-    if ((rangeBase <= KF(0.0)) || (rangeEffector < KF(0.0)) || (rangeArm <= KF(0.0))) {
-        // Trả về lỗi tham số không hợp lệ
-        return KINEMATICS_ERROR_INVALID_PARAM;
+    // Kiểm tra đầy đủ điều kiện số học và ràng buộc hình học của bộ tham số
+    const uint8_t status =
+        KinematicsDelta3DOFLinear_ValidateParams(rangeBase, rangeEffector, rangeArm);
+    // Thoát sớm nếu bộ tham số không tạo thành cấu hình robot hợp lệ
+    if (status != KINEMATICS_ERROR_NONE) {
+        // Trả về mã lỗi tương ứng
+        return status;
     }
 
     // Gán các tham số hình học vào vùng dữ liệu nội bộ
@@ -55,17 +94,20 @@ KinematicsDelta3DOFLinear_Status_t KinematicsDelta3DOFLinear_Init(KinematicsDelt
     return KINEMATICS_ERROR_NONE;
 }
 
-KinematicsDelta3DOFLinear_Status_t KinematicsDelta3DOFLinear_SetRangeBase(KinematicsDelta3DOFLinear_t *self, Kinematics_Float_t rangeBase) {
+uint8_t KinematicsDelta3DOFLinear_SetRangeBase(KinematicsDelta3DOFLinear_t *self, Kinematics_Float_t rangeBase) {
     // Kiểm tra con trỏ đối tượng đầu vào
     if (self == NULL) {
         // Trả về lỗi con trỏ NULL
         return KINEMATICS_ERROR_INVALID_ARGUMENTS;
     }
 
-    // Kiểm tra bán kính đế phải lớn hơn 0
-    if (rangeBase <= KF(0.0)) {
-        // Trả về lỗi tham số không hợp lệ
-        return KINEMATICS_ERROR_INVALID_PARAM;
+    // Kiểm tra ràng buộc hình học của bán kính đế mới với các tham số hiện tại trước khi ghi
+    const uint8_t status =
+        KinematicsDelta3DOFLinear_ValidateParams(rangeBase, self->internal.rangeEffector, self->internal.rangeArm);
+    // Giữ nguyên trạng thái cũ nếu giá trị mới phá vỡ điều kiện hình học
+    if (status != KINEMATICS_ERROR_NONE) {
+        // Trả về mã lỗi tương ứng
+        return status;
     }
 
     // Cập nhật bán kính đế mới
@@ -88,17 +130,20 @@ Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeBase(const KinematicsDelta3
     return self->internal.rangeBase;
 }
 
-KinematicsDelta3DOFLinear_Status_t KinematicsDelta3DOFLinear_SetRangeEffector(KinematicsDelta3DOFLinear_t *self, Kinematics_Float_t rangeEffector) {
+uint8_t KinematicsDelta3DOFLinear_SetRangeEffector(KinematicsDelta3DOFLinear_t *self, Kinematics_Float_t rangeEffector) {
     // Kiểm tra con trỏ đối tượng đầu vào
     if (self == NULL) {
         // Trả về lỗi con trỏ NULL
         return KINEMATICS_ERROR_INVALID_ARGUMENTS;
     }
 
-    // Kiểm tra bán kính đầu công tác không âm
-    if (rangeEffector < KF(0.0)) {
-        // Trả về lỗi tham số không hợp lệ
-        return KINEMATICS_ERROR_INVALID_PARAM;
+    // Kiểm tra ràng buộc hình học của bán kính đầu công tác mới với các tham số hiện tại trước khi ghi
+    const uint8_t status =
+        KinematicsDelta3DOFLinear_ValidateParams(self->internal.rangeBase, rangeEffector, self->internal.rangeArm);
+    // Giữ nguyên trạng thái cũ nếu giá trị mới phá vỡ điều kiện hình học
+    if (status != KINEMATICS_ERROR_NONE) {
+        // Trả về mã lỗi tương ứng
+        return status;
     }
 
     // Cập nhật bán kính đầu công tác mới
@@ -121,17 +166,20 @@ Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeEffector(const KinematicsDe
     return self->internal.rangeEffector;
 }
 
-KinematicsDelta3DOFLinear_Status_t KinematicsDelta3DOFLinear_SetRangeArm(KinematicsDelta3DOFLinear_t *self, Kinematics_Float_t rangeArm) {
+uint8_t KinematicsDelta3DOFLinear_SetRangeArm(KinematicsDelta3DOFLinear_t *self, Kinematics_Float_t rangeArm) {
     // Kiểm tra con trỏ đối tượng đầu vào
     if (self == NULL) {
         // Trả về lỗi con trỏ NULL
         return KINEMATICS_ERROR_INVALID_ARGUMENTS;
     }
 
-    // Kiểm tra chiều dài tay thụ động phải lớn hơn 0
-    if (rangeArm <= KF(0.0)) {
-        // Trả về lỗi tham số không hợp lệ
-        return KINEMATICS_ERROR_INVALID_PARAM;
+    // Kiểm tra ràng buộc hình học của chiều dài tay mới với các tham số hiện tại trước khi ghi
+    const uint8_t status =
+        KinematicsDelta3DOFLinear_ValidateParams(self->internal.rangeBase, self->internal.rangeEffector, rangeArm);
+    // Giữ nguyên trạng thái cũ nếu giá trị mới phá vỡ điều kiện hình học
+    if (status != KINEMATICS_ERROR_NONE) {
+        // Trả về mã lỗi tương ứng
+        return status;
     }
 
     // Cập nhật chiều dài tay thụ động mới (không ảnh hưởng cache khớp đế/ảo)
@@ -176,12 +224,12 @@ uint8_t KinematicsDelta3DOFLinear_IK(const KinematicsDelta3DOFLinear_t *self,
                          &pointTarget[0], &pointTarget[1], &pointTarget[2]);
 
     Kinematics_Float_t delta =
-        sqr(self->internal.rangeArm) - // L^2
-        sqr(self->internal.rangeBase - self->internal.rangeEffector - pointTarget[0]) - // (a - b - xE0)^2
-        sqr(pointTarget[1]); // (yE0)^2
+        sqr(self->internal.rangeArm) - /* L^2 */
+        sqr(self->internal.rangeBase - self->internal.rangeEffector - pointTarget[0]) - /* (a - b - xE0)^2 */
+        sqr(pointTarget[1]); /* (yE0)^2 */
 
     // Tránh NaN khi điểm mục tiêu nằm ngoài tầm với (workspace)
-    if (delta < 0) {
+    if (delta < 0.0f) {
       return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
     }
 
