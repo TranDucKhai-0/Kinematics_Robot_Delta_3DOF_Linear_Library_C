@@ -1,6 +1,7 @@
 #ifndef KINEMATICS_DELTA_3DOF_LINEAR_H
 #define KINEMATICS_DELTA_3DOF_LINEAR_H
 
+#include <stdint.h>
 
 #if defined(KINEMATICS_USE_DOUBLE)
     typedef double Kinematics_Float_t;
@@ -56,9 +57,21 @@ KinematicsDelta3DOFLinear_Status_t KinematicsDelta3DOFLinear_SetRangeArm(Kinemat
 Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeArm(const KinematicsDelta3DOFLinear_t *self);
 
 // Thuật toán động học nghịch (Inverse Kinematics)
-KinematicsDelta3DOFLinear_Status_t KinematicsDelta3DOFLinear_IK(const KinematicsDelta3DOFLinear_t *self);
+uint8_t KinematicsDelta3DOFLinear_IK(const KinematicsDelta3DOFLinear_t *self,
+                                     const Kinematics_Float_t *xTarget,
+                                     const Kinematics_Float_t *yTarget,
+                                     const Kinematics_Float_t *zTarget,
+                                     Kinematics_Float_t *zJ1Target,
+                                     Kinematics_Float_t *zJ2Target,
+                                     Kinematics_Float_t *zJ3Target);
 // Thuật toán động học thuận (Forward Kinematics)
-KinematicsDelta3DOFLinear_Status_t KinematicsDelta3DOFLinear_FK(const KinematicsDelta3DOFLinear_t *self);
+uint8_t KinematicsDelta3DOFLinear_FK(const KinematicsDelta3DOFLinear_t *self,
+                                     const Kinematics_Float_t *zJ1Target,
+                                     const Kinematics_Float_t *zJ2Target,
+                                     const Kinematics_Float_t *zJ3Target,
+                                     Kinematics_Float_t *xTarget,
+                                     Kinematics_Float_t *yTarget,
+                                     Kinematics_Float_t *zTarget);
 
 
 #endif // KINEMATICS_DELTA_3DOF_LINEAR_H

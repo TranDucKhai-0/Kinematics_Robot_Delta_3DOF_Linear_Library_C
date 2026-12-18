@@ -2,6 +2,8 @@
 #include <stddef.h>
 #include "kinematics_math.h"
 
+const static int8_t _ROBOT_DELTA_3DOF_PHI[3] = {0, 120, -120};
+
 // Tính trước các tọa độ hình học không đổi sau khi tham số đế hoặc đầu công tác thay đổi
 static void KinematicsDelta3DOFLinear_UpdateCache(KinematicsDelta3DOFLinear_t *self) {
     // Lưu tọa độ x khớp trụ theo hệ quy chiếu từng cánh tay
@@ -150,24 +152,65 @@ Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeArm(const KinematicsDelta3D
     return self->internal.rangeArm;
 }
 
-KinematicsDelta3DOFLinear_Status_t KinematicsDelta3DOFLinear_IK(const KinematicsDelta3DOFLinear_t *self) {
-    // Kiểm tra con trỏ đối tượng đầu vào
-    if (self == NULL) {
-        // Trả về lỗi con trỏ NULL
-        return KINEMATICS_ERROR_INVALID_ARGUMENTS;
+uint8_t KinematicsDelta3DOFLinear_IK(const KinematicsDelta3DOFLinear_t *self,
+                                     const Kinematics_Float_t *xTarget,
+                                     const Kinematics_Float_t *yTarget,
+                                     const Kinematics_Float_t *zTarget,
+                                     Kinematics_Float_t *zJ1Target,
+                                     Kinematics_Float_t *zJ2Target,
+                                     Kinematics_Float_t *zJ3Target) {
+  // Kiểm tra con trỏ đối tượng đầu vào
+  if (self == NULL || xTarget == NULL || yTarget == NULL || zTarget == NULL ||
+      zJ1Target == NULL || zJ2Target == NULL || zJ3Target == NULL) {
+    // Trả về lỗi con trỏ NULL
+    return KINEMATICS_ERROR_INVALID_ARGUMENTS;
+  }
+
+  Kinematics_Float_t pointTarget[3] = {0}; // x, y, z
+  Kinematics_Float_t *zJiTarget[3] = {zJ1Target, zJ2Target, zJ3Target};
+
+  uint8_t i;
+  for (i = 0; i < 3; i++) {
+    // xoay điểm mục tiêu về hệ từng cánh tay
+    Passive_Rotation_120(xTarget, yTarget, zTarget, &_ROBOT_DELTA_3DOF_PHI[i],
+                         &pointTarget[0], &pointTarget[1], &pointTarget[2]);
+
+    Kinematics_Float_t delta =
+        sqr(self->internal.rangeArm) - // L^2
+        sqr(self->internal.rangeBase - self->internal.rangeEffector - pointTarget[0]) - // (a - b - xE0)^2
+        sqr(pointTarget[1]); // (yE0)^2
+
+    // Tránh NaN khi điểm mục tiêu nằm ngoài tầm với (workspace)
+    if (delta < 0) {
+      return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
+    }
+
+#ifdef KINEMATICS_DELTA3DOF_LINEAR_UP
+        Kinematics_Float_t lengthJiJiVirt = -KINEMATICS_SQRT(delta);
+#else  // KINEMATICS_DELTA3DOF_LINEAR_DOWN
+        Kinematics_Float_t lengthJiJiVirt = KINEMATICS_SQRT(delta);
+#endif //
+
+        *zJiTarget[i] = pointTarget[2] + lengthJiJiVirt;
     }
 
     // Chưa triển khai công thức động học nghịch, tạm trả về trạng thái hợp lệ
     return KINEMATICS_ERROR_NONE;
 }
 
-KinematicsDelta3DOFLinear_Status_t KinematicsDelta3DOFLinear_FK(const KinematicsDelta3DOFLinear_t *self) {
-    // Kiểm tra con trỏ đối tượng đầu vào
-    if (self == NULL) {
-        // Trả về lỗi con trỏ NULL
-        return KINEMATICS_ERROR_INVALID_ARGUMENTS;
-    }
+uint8_t KinematicsDelta3DOFLinear_FK(const KinematicsDelta3DOFLinear_t *self,
+                                     const Kinematics_Float_t *zJ1Target,
+                                     const Kinematics_Float_t *zJ2Target,
+                                     const Kinematics_Float_t *zJ3Target,
+                                     Kinematics_Float_t *xTarget,
+                                     Kinematics_Float_t *yTarget,
+                                     Kinematics_Float_t *zTarget) {
+  // Kiểm tra con trỏ đối tượng đầu vào
+  if (self == NULL) {
+    // Trả về lỗi con trỏ NULL
+    return KINEMATICS_ERROR_INVALID_ARGUMENTS;
+  }
 
-    // Chưa triển khai công thức động học thuận, tạm trả về trạng thái hợp lệ
-    return KINEMATICS_ERROR_NONE;
+  // Chưa triển khai công thức động học thuận, tạm trả về trạng thái hợp lệ
+  return KINEMATICS_ERROR_NONE;
 }
