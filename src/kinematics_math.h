@@ -68,13 +68,13 @@ static inline Kinematics_Float_t deg2rad(Kinematics_Float_t r)
     return r * KINEMATICS_DEG2RAD;
 }
 
-static inline void Passive_Rotation_120(const Kinematics_Float_t *xOld,
-                                        const Kinematics_Float_t *yOld,
-                                        const Kinematics_Float_t *zOld,
-                                        const int8_t *phi,
-                                        Kinematics_Float_t *xNew,
-                                        Kinematics_Float_t *yNew,
-                                        Kinematics_Float_t *zNew)
+static inline void Passive_Rotation_120(const Kinematics_Float_t * const xOld,
+                                        const Kinematics_Float_t * const yOld,
+                                        const Kinematics_Float_t * const zOld,
+                                        const int8_t * const phi,
+                                        Kinematics_Float_t * const xNew,
+                                        Kinematics_Float_t * const yNew,
+                                        Kinematics_Float_t * const zNew)
 {
     // Check ERR
     if (xOld == NULL || yOld == NULL || zOld == NULL || xNew == NULL || yNew == NULL || zNew == NULL || phi == NULL) {

@@ -6,7 +6,7 @@
 const static int8_t _ROBOT_DELTA_3DOF_PHI[3] = {0, 120, -120};
 
 // Tính trước các tọa độ hình học không đổi sau khi tham số đế hoặc đầu công tác thay đổi
-static void KinematicsDelta3DOFLinear_UpdateCache(KinematicsDelta3DOFLinear_t *self) {
+static void KinematicsDelta3DOFLinear_UpdateCache(KinematicsDelta3DOFLinear_t * const self) {
     // Lưu tọa độ x khớp trụ theo hệ quy chiếu từng cánh tay
     self->internal.Jx_i = self->internal.rangeBase;
 
@@ -61,7 +61,7 @@ static uint8_t KinematicsDelta3DOFLinear_ValidateParams(Kinematics_Float_t range
     return KINEMATICS_ERROR_NONE;
 }
 
-uint8_t KinematicsDelta3DOFLinear_Init(KinematicsDelta3DOFLinear_t *self,
+uint8_t KinematicsDelta3DOFLinear_Init(KinematicsDelta3DOFLinear_t * const self,
                                        Kinematics_Float_t rangeBase,
                                        Kinematics_Float_t rangeEffector,
                                        Kinematics_Float_t rangeArm) {
@@ -94,7 +94,7 @@ uint8_t KinematicsDelta3DOFLinear_Init(KinematicsDelta3DOFLinear_t *self,
     return KINEMATICS_ERROR_NONE;
 }
 
-uint8_t KinematicsDelta3DOFLinear_SetRangeBase(KinematicsDelta3DOFLinear_t *self, Kinematics_Float_t rangeBase) {
+uint8_t KinematicsDelta3DOFLinear_SetRangeBase(KinematicsDelta3DOFLinear_t * const self, Kinematics_Float_t rangeBase) {
     // Kiểm tra con trỏ đối tượng đầu vào
     if (self == NULL) {
         // Trả về lỗi con trỏ NULL
@@ -119,7 +119,7 @@ uint8_t KinematicsDelta3DOFLinear_SetRangeBase(KinematicsDelta3DOFLinear_t *self
     return KINEMATICS_ERROR_NONE;
 }
 
-Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeBase(const KinematicsDelta3DOFLinear_t *self) {
+Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeBase(const KinematicsDelta3DOFLinear_t * const self) {
     // Kiểm tra con trỏ đối tượng trước khi truy xuất
     if (self == NULL) {
         // Trả về 0 nếu con trỏ không hợp lệ
@@ -130,7 +130,7 @@ Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeBase(const KinematicsDelta3
     return self->internal.rangeBase;
 }
 
-uint8_t KinematicsDelta3DOFLinear_SetRangeEffector(KinematicsDelta3DOFLinear_t *self, Kinematics_Float_t rangeEffector) {
+uint8_t KinematicsDelta3DOFLinear_SetRangeEffector(KinematicsDelta3DOFLinear_t * const self, Kinematics_Float_t rangeEffector) {
     // Kiểm tra con trỏ đối tượng đầu vào
     if (self == NULL) {
         // Trả về lỗi con trỏ NULL
@@ -155,7 +155,7 @@ uint8_t KinematicsDelta3DOFLinear_SetRangeEffector(KinematicsDelta3DOFLinear_t *
     return KINEMATICS_ERROR_NONE;
 }
 
-Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeEffector(const KinematicsDelta3DOFLinear_t *self) {
+Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeEffector(const KinematicsDelta3DOFLinear_t * const self) {
     // Kiểm tra con trỏ đối tượng trước khi truy xuất
     if (self == NULL) {
         // Trả về 0 nếu con trỏ không hợp lệ
@@ -166,7 +166,7 @@ Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeEffector(const KinematicsDe
     return self->internal.rangeEffector;
 }
 
-uint8_t KinematicsDelta3DOFLinear_SetRangeArm(KinematicsDelta3DOFLinear_t *self, Kinematics_Float_t rangeArm) {
+uint8_t KinematicsDelta3DOFLinear_SetRangeArm(KinematicsDelta3DOFLinear_t * const self, Kinematics_Float_t rangeArm) {
     // Kiểm tra con trỏ đối tượng đầu vào
     if (self == NULL) {
         // Trả về lỗi con trỏ NULL
@@ -189,7 +189,7 @@ uint8_t KinematicsDelta3DOFLinear_SetRangeArm(KinematicsDelta3DOFLinear_t *self,
     return KINEMATICS_ERROR_NONE;
 }
 
-Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeArm(const KinematicsDelta3DOFLinear_t *self) {
+Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeArm(const KinematicsDelta3DOFLinear_t * const self) {
     // Kiểm tra con trỏ đối tượng trước khi truy xuất
     if (self == NULL) {
         // Trả về 0 nếu con trỏ không hợp lệ
@@ -200,13 +200,13 @@ Kinematics_Float_t KinematicsDelta3DOFLinear_GetRangeArm(const KinematicsDelta3D
     return self->internal.rangeArm;
 }
 
-uint8_t KinematicsDelta3DOFLinear_IK(const KinematicsDelta3DOFLinear_t *self,
-                                     const Kinematics_Float_t *xTarget,
-                                     const Kinematics_Float_t *yTarget,
-                                     const Kinematics_Float_t *zTarget,
-                                     Kinematics_Float_t *zJ1Target,
-                                     Kinematics_Float_t *zJ2Target,
-                                     Kinematics_Float_t *zJ3Target) {
+uint8_t KinematicsDelta3DOFLinear_IK(const KinematicsDelta3DOFLinear_t * const self,
+                                     const Kinematics_Float_t * const xTarget,
+                                     const Kinematics_Float_t * const yTarget,
+                                     const Kinematics_Float_t * const zTarget,
+                                     Kinematics_Float_t * const zJ1Target,
+                                     Kinematics_Float_t * const zJ2Target,
+                                     Kinematics_Float_t * const zJ3Target) {
   // Kiểm tra con trỏ đối tượng đầu vào
   if (self == NULL || xTarget == NULL || yTarget == NULL || zTarget == NULL ||
       zJ1Target == NULL || zJ2Target == NULL || zJ3Target == NULL) {
@@ -215,7 +215,8 @@ uint8_t KinematicsDelta3DOFLinear_IK(const KinematicsDelta3DOFLinear_t *self,
   }
 
   Kinematics_Float_t pointTarget[3] = {0}; // x, y, z
-  Kinematics_Float_t *zJiTarget[3] = {zJ1Target, zJ2Target, zJ3Target};
+  // Mảng con trỏ hằng trỏ tới 3 biến đầu ra vị trí khớp trượt
+  Kinematics_Float_t * const zJiTarget[3] = {zJ1Target, zJ2Target, zJ3Target};
 
   uint8_t i;
   for (i = 0; i < 3; i++) {
@@ -246,13 +247,13 @@ uint8_t KinematicsDelta3DOFLinear_IK(const KinematicsDelta3DOFLinear_t *self,
     return KINEMATICS_ERROR_NONE;
 }
 
-uint8_t KinematicsDelta3DOFLinear_FK(const KinematicsDelta3DOFLinear_t *self,
-                                     const Kinematics_Float_t *zJ1Target,
-                                     const Kinematics_Float_t *zJ2Target,
-                                     const Kinematics_Float_t *zJ3Target,
-                                     Kinematics_Float_t *xTarget,
-                                     Kinematics_Float_t *yTarget,
-                                     Kinematics_Float_t *zTarget) {
+uint8_t KinematicsDelta3DOFLinear_FK(const KinematicsDelta3DOFLinear_t * const self,
+                                     const Kinematics_Float_t * const zJ1Target,
+                                     const Kinematics_Float_t * const zJ2Target,
+                                     const Kinematics_Float_t * const zJ3Target,
+                                     Kinematics_Float_t * const xTarget,
+                                     Kinematics_Float_t * const yTarget,
+                                     Kinematics_Float_t * const zTarget) {
   // Kiểm tra con trỏ đối tượng đầu vào
   if (self == NULL) {
     // Trả về lỗi con trỏ NULL
