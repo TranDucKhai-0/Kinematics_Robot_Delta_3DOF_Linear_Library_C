@@ -1,0 +1,35 @@
+# Thư mục và file sinh ra trong quá trình biên dịch C / Embedded
+build/
+*.o
+*.d
+*.a
+*.so
+*.so.*
+*.dll
+*.dylib
+*.out
+*.exe
+*.elf
+*.bin
+*.hex
+*.map
+*.lst
+*.docx
+
+# File cấu hình sinh tự động cho clangd / LSP
+compile_commands.json
+.cache/
+
+# Cấu hình cục bộ của IDE / Editor
+.vscode/
+.idea/
+.zed/
+*.swp
+*.swo
+*~
+
+# File khóa tạm của LibreOffice / Microsoft Word và hệ điều hành
+.~*
+~$*
+.DS_Store
+Thumbs.db
