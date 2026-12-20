@@ -264,12 +264,132 @@ uint8_t KinematicsDelta3DOFLinear_FK(const KinematicsDelta3DOFLinear_t * const s
                                      Kinematics_Float_t * const xTarget,
                                      Kinematics_Float_t * const yTarget,
                                      Kinematics_Float_t * const zTarget) {
-  // Kiểm tra con trỏ đối tượng đầu vào
-  if (self == NULL) {
-    // Trả về lỗi con trỏ NULL
-    return KINEMATICS_ERROR_INVALID_ARGUMENTS;
-  }
+    // Kiểm tra các con trỏ đối tượng, đầu vào và đầu ra
+    if (self == NULL || zJ1Target == NULL || zJ2Target == NULL || zJ3Target == NULL ||
+        xTarget == NULL || yTarget == NULL || zTarget == NULL) {
+        // Trả về lỗi con trỏ NULL
+        return KINEMATICS_ERROR_INVALID_ARGUMENTS;
+    }
 
-  // Chưa triển khai công thức động học thuận, tạm trả về trạng thái hợp lệ
-  return KINEMATICS_ERROR_NONE;
+    // Lấy chiều dài tay thụ động L từ tham số robot
+    const Kinematics_Float_t lengthL = self->internal.rangeArm;
+    // Kiểm tra tính hợp lệ của bộ tham số hình học trong đối tượng robot
+    const uint8_t paramStatus = KinematicsDelta3DOFLinear_ValidateParams(self->internal.rangeBase,
+                                                                         self->internal.rangeEffector,
+                                                                         lengthL);
+    // Thoát sớm nếu đối tượng chưa khởi tạo hoặc tham số bị sai lệch (đảm bảo R = a - b > 0)
+    if (paramStatus != KINEMATICS_ERROR_NONE) {
+        // Trả về mã lỗi tham số tương ứng
+        return paramStatus;
+    }
+
+    // Đọc vị trí khớp trượt 1 vào biến cục bộ để đảm bảo an toàn khi trùng con trỏ
+    const Kinematics_Float_t zJ1 = *zJ1Target;
+    // Đọc vị trí khớp trượt 2 vào biến cục bộ
+    const Kinematics_Float_t zJ2 = *zJ2Target;
+    // Đọc vị trí khớp trượt 3 vào biến cục bộ
+    const Kinematics_Float_t zJ3 = *zJ3Target;
+
+    // Chặn các giá trị vị trí khớp trượt không hữu hạn (NaN hoặc +/-Inf)
+    if (!isfinite(zJ1) || !isfinite(zJ2) || !isfinite(zJ3)) {
+        // Trả về lỗi đối số không hợp lệ
+        return KINEMATICS_ERROR_INVALID_ARGUMENTS;
+    }
+
+    // Bước 1: tính bán kính hiệu dụng R = a - b
+    const Kinematics_Float_t radiusR = self->internal.rangeBase - self->internal.rangeEffector;
+
+    // Bước 2 (3.3): dời gốc trục Z về zJ1, tính độ chênh cao khớp trượt 2 so với khớp trượt 1
+    const Kinematics_Float_t u2 = zJ2 - zJ1;
+    // Bước 2 (3.3): tính độ chênh cao khớp trượt 3 so với khớp trượt 1
+    const Kinematics_Float_t u3 = zJ3 - zJ1;
+
+    // Bước 5 (3.11): tính hệ số tự do A = -(u2^2 + u3^2) / (6 * R) từ kết quả khử Bước 3-4
+    const Kinematics_Float_t coeffA = -(sqr(u2) + sqr(u3)) / (KF(6.0) * radiusR);
+    // Bước 5 (3.11): tính hệ số góc B = (u2 + u3) / (3 * R) biểu diễn xE0 = A + B * zTilde
+    const Kinematics_Float_t coeffB = (u2 + u3) / (KF(3.0) * radiusR);
+    // Bước 5 (3.12): tính hệ số tự do C = (u2^2 - u3^2) / (2 * sqrt(3) * R) từ kết quả khử Bước 3-4
+    const Kinematics_Float_t coeffC = (sqr(u2) - sqr(u3)) / (KF(2.0) * _sqrt3 * radiusR);
+    // Bước 5 (3.12): tính hệ số góc D = (u3 - u2) / (sqrt(3) * R) biểu diễn yE0 = C + D * zTilde
+    const Kinematics_Float_t coeffD = (u3 - u2) / (_sqrt3 * radiusR);
+
+    // Bước 6 (3.13): đặt A' = A - R để thay xE0 - R = A' + B * zTilde vào mặt cầu 1
+    const Kinematics_Float_t coeffAPrime = coeffA - radiusR;
+    // Bước 6 (3.15): tính hệ số bậc hai alpha = B^2 + D^2 + 1 (>= 1)
+    const Kinematics_Float_t alpha = sqr(coeffB) + sqr(coeffD) + KF(1.0);
+    // Bước 6 (3.15): tính nửa hệ số bậc nhất beta = A' * B + C * D
+    const Kinematics_Float_t beta = coeffAPrime * coeffB + coeffC * coeffD;
+    // Bước 6 (3.15): tính hệ số tự do gamma = A'^2 + C^2 - L^2
+    const Kinematics_Float_t gamma = sqr(coeffAPrime) + sqr(coeffC) - sqr(lengthL);
+
+    // Bước 7 (3.16): tính biệt thức rút gọn delta' = beta^2 - alpha * gamma
+    Kinematics_Float_t deltaPrime = sqr(beta) - alpha * gamma;
+    // Chặn trường hợp tràn số (Inf/NaN) khi độ lệch zJ giữa các khớp quá lớn
+    if (!isfinite(deltaPrime)) {
+        // Trả về lỗi ngoài vùng làm việc nếu giá trị trung gian không hữu hạn
+        return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
+    }
+
+    // Tính ngưỡng sai số số học cho phép tại biên tiếp xúc ba mặt cầu
+    const Kinematics_Float_t deltaEps = sqr(lengthL) * KINEMATICS_EPS_SCALE;
+
+    // Bước 7: kiểm tra sự tồn tại giao điểm thực của ba mặt cầu
+    if (deltaPrime < KF(0.0)) {
+        // Kẹp về 0 nếu giá trị âm chỉ do sai số làm tròn tại biên tiếp xúc
+        if (deltaPrime > -deltaEps) {
+            // Gán delta' về 0 để tính nghiệm kép hợp lệ
+            deltaPrime = KF(0.0);
+        } else {
+            // Trả về lỗi ngoài vùng làm việc khi ba mặt cầu không giao nhau
+            return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
+        }
+    }
+
+#ifdef KINEMATICS_DELTA3DOF_LINEAR_UP
+    // Bước 7 (3.16): đầu công tác E0 nằm trên các khớp trượt, chọn dấu +
+    const Kinematics_Float_t zTilde = (-beta + KINEMATICS_SQRT(deltaPrime)) / alpha;
+#else
+    // Bước 7 (3.16): đầu công tác E0 nằm dưới các khớp trượt, chọn dấu -
+    const Kinematics_Float_t zTilde = (-beta - KINEMATICS_SQRT(deltaPrime)) / alpha;
+#endif
+
+    // Ngưỡng sai số cho phép khi kiểm tra tính nhất quán nhánh trên cả ba cánh tay
+    const Kinematics_Float_t zBranchEps = lengthL * KINEMATICS_EPS_SCALE;
+
+#ifdef KINEMATICS_DELTA3DOF_LINEAR_UP
+    // Bước 8 (3.17): đảm bảo zTilde >= 0, zTilde - u2 >= 0, zTilde - u3 >= 0 cho nhánh E0 nằm trên
+    if ((zTilde < -zBranchEps) || ((zTilde - u2) < -zBranchEps) || ((zTilde - u3) < -zBranchEps)) {
+        // Trả về lỗi ngoài vùng làm việc nếu nghiệm vi phạm cấu hình nhánh UP
+        return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
+    }
+#else
+    // Bước 8 (3.17): đảm bảo zTilde <= 0, zTilde - u2 <= 0, zTilde - u3 <= 0 cho nhánh E0 nằm dưới
+    if ((zTilde > zBranchEps) || ((zTilde - u2) > zBranchEps) || ((zTilde - u3) > zBranchEps)) {
+        // Trả về lỗi ngoài vùng làm việc nếu nghiệm vi phạm cấu hình nhánh DOWN
+        return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
+    }
+#endif
+
+    // Bước 8 (3.18): tính tọa độ xE0 = A + B * zTilde vào biến tạm
+    const Kinematics_Float_t xE0 = coeffA + coeffB * zTilde;
+    // Bước 8 (3.18): tính tọa độ yE0 = C + D * zTilde vào biến tạm
+    const Kinematics_Float_t yE0 = coeffC + coeffD * zTilde;
+    // Bước 8 (3.18): cộng trả gốc zJ1 để thu được zE0 = zJ1 + zTilde trong hệ quy chiếu gốc
+    const Kinematics_Float_t zE0 = zJ1 + zTilde;
+
+    // Kiểm tra các tọa độ đầu ra có hữu hạn trước khi ghi ra con trỏ đích
+    if (!isfinite(xE0) || !isfinite(yE0) || !isfinite(zE0)) {
+        // Trả về lỗi ngoài vùng làm việc nếu kết quả tọa độ không hữu hạn
+        return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
+    }
+
+    // Ghi đồng loạt tọa độ xE0 sau khi toàn bộ phép tính hợp lệ
+    *xTarget = xE0;
+    // Ghi đồng loạt tọa độ yE0 sau khi toàn bộ phép tính hợp lệ
+    *yTarget = yE0;
+    // Ghi đồng loạt tọa độ zE0 sau khi toàn bộ phép tính hợp lệ
+    *zTarget = zE0;
+
+    // Trả về trạng thái tính toán động học thuận thành công
+    return KINEMATICS_ERROR_NONE;
 }
