@@ -68,16 +68,18 @@ int main(void) {
     err = KinematicsDelta3DOFLinear_IK(&robot, &x, &y, &z, &zJ1, &zJ2, &zJ3);
     if (err != KINEMATICS_ERROR_NONE) {
         printf("IK failed: %u\n", err);
+        return 1;
     }
 
-    err = KinematicsDelta3DOFLinear_FK(&robot, &zJ1, &zJ2, &zJ3, &x_FK, &y_FK, &z_FK);
-    if (err == KINEMATICS_ERROR_NONE) {
+    err = KinematicsDelta3DOFLinear_FK(&robot, &zJ1, &zJ2, &zJ3, &xFK, &yFK, &zFK);
+    if (err != KINEMATICS_ERROR_NONE) {
         printf("FK failed: %u\n", err);
+        return 1;
     }
-    
-    printf("x_example=%.3f, y_example=%.3f, z_example=%.3f\n", z, y, z);
-    printf("zJ1=%.3f, zJ2=%.3f, zJ3=%.3f\n", zJ1, zJ2, zJ3);
-    printf("x_FK=%.3f, y_FK=%.3f, z_FK=%.3f\n", z_FK, y_FK, z_FK);
+
+    printf("x=%.3f, y=%.3f, z=%.3f\n", (double)x, (double)y, (double)z);
+    printf("zJ1=%.3f, zJ2=%.3f, zJ3=%.3f\n", (double)zJ1, (double)zJ2, (double)zJ3);
+    printf("xFK=%.3f, yFK=%.3f, zFK=%.3f\n", (double)xFK, (double)yFK, (double)zFK);
     return 0;
 }
 ```
@@ -90,14 +92,14 @@ gcc -std=c99 -Iinclude main.c build/libkinematics_delta_3dof_linear.a -lm -o dem
 
 ## Tóm tắt API
 
-> Mọi trường trong `KinematicsDelta3DOFLinear_t.internal` là dữ liệu nội bộ — chỉ đọc/ghi thông qua các hàm API dưới đây để giữ đồng bộ cache hình học.
+> Mọi trường trong `KinematicsDelta3DOFLinear_t.internal` là dữ liệu nội bộ — chỉ đọc/ghi thông qua các hàm API dưới đây để đảm bảo ràng buộc hình học luôn hợp lệ.
 
 - `KinematicsDelta3DOFLinear_Init(self, rangeBase, rangeEffector, rangeArm)` — Khởi tạo và kiểm tra ràng buộc hình học: `rangeBase > rangeEffector >= 0` và `rangeArm > (rangeBase - rangeEffector)`.
 - `KinematicsDelta3DOFLinear_SetRangeBase` / `GetRangeBase`
 - `KinematicsDelta3DOFLinear_SetRangeEffector` / `GetRangeEffector`
 - `KinematicsDelta3DOFLinear_SetRangeArm` / `GetRangeArm`
 - `KinematicsDelta3DOFLinear_IK(self, &x, &y, &z, &zJ1, &zJ2, &zJ3)` — Tính vị trí 3 khớp trượt từ tọa độ đầu công tác.
-- `KinematicsDelta3DOFLinear_FK(self, &zJ1, &zJ2, &zJ3, &x, &y, &z)` — Tính tọa độ đầu công tác từ 3 khớp trượt *(đang hoàn thiện)*.
+- `KinematicsDelta3DOFLinear_FK(self, &zJ1, &zJ2, &zJ3, &x, &y, &z)` — Tính tọa độ đầu công tác từ 3 khớp trượt.
 
 ### Mã lỗi trả về (`KinematicsDelta3DOFLinear_Status_t`)
 
