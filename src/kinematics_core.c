@@ -214,6 +214,16 @@ uint8_t KinematicsDelta3DOFLinear_IK(const KinematicsDelta3DOFLinear_t * const s
     return KINEMATICS_ERROR_INVALID_ARGUMENTS;
   }
 
+  // Kiểm tra tính hợp lệ của bộ tham số hình học trong đối tượng robot
+  const uint8_t paramStatus = KinematicsDelta3DOFLinear_ValidateParams(self->internal.rangeBase,
+                                                                       self->internal.rangeEffector,
+                                                                       self->internal.rangeArm);
+  // Thoát sớm nếu đối tượng chưa khởi tạo hoặc tham số bị sai lệch (đảm bảo R = a - b > 0)
+  if (paramStatus != KINEMATICS_ERROR_NONE) {
+      // Trả về mã lỗi tham số tương ứng
+      return paramStatus;
+  }
+
   Kinematics_Float_t pointTarget[3] = {0}; // x, y, z
   // Mảng con trỏ hằng trỏ tới 3 biến đầu ra vị trí khớp trượt
   Kinematics_Float_t * const zJiTarget[3] = {zJ1Target, zJ2Target, zJ3Target};
