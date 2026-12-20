@@ -49,9 +49,9 @@
 #define KINEMATICS_RAD2DEG KF(57.29577951308232087680) // 180 / pi
 #define KINEMATICS_DEG2RAD KF(0.01745329251994329577) // pi / 180
 
-static const Kinematics_Float_t _cos120 = KF(-0.5);                   // cos(+-120)
-static const Kinematics_Float_t _sin120 = KF(0.86602540378443864676); // sin(120) = sqrt(3)/2
-static const Kinematics_Float_t _sqrt3 = KF(1.73205080756887729353);  // sqrt(3)
+static const Kinematics_Float_t KINEMATICS_COS120 = KF(-0.5);                   // cos(+-120)
+static const Kinematics_Float_t KINEMATICS_SIN120 = KF(0.86602540378443864676); // sin(120) = sqrt(3)/2
+static const Kinematics_Float_t KINEMATICS_SQRT3 = KF(1.73205080756887729353);  // sqrt(3)
 
 static inline Kinematics_Float_t sqr(Kinematics_Float_t x)
 {
@@ -95,12 +95,12 @@ static inline void Passive_Rotation_120(const Kinematics_Float_t * const xOld,
     }
 
     // Chọn dấu sin(120°) theo chiều góc phi
-    const Kinematics_Float_t s = (*phi > 0) ? _sin120 : -_sin120;
+    const Kinematics_Float_t s = (*phi > 0) ? KINEMATICS_SIN120 : -KINEMATICS_SIN120;
 
     // Tính tọa độ x mới sau phép quay thụ động quanh trục Z
-    *xNew = (*xOld) * _cos120 + (*yOld) * s;
+    *xNew = (*xOld) * KINEMATICS_COS120 + (*yOld) * s;
     // Tính tọa độ y mới sau phép quay thụ động quanh trục Z
-    *yNew = -(*xOld) * s + (*yOld) * _cos120;
+    *yNew = -(*xOld) * s + (*yOld) * KINEMATICS_COS120;
     // Giữ nguyên tọa độ z sau phép quay quanh trục Z
     *zNew = *zOld;
 }

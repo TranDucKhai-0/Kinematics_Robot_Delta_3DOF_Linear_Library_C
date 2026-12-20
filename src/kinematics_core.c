@@ -3,28 +3,7 @@
 #include <stdint.h>
 #include "kinematics_math.h"
 
-const static int8_t _ROBOT_DELTA_3DOF_PHI[3] = {0, 120, -120};
-
-// Tính trước các tọa độ hình học không đổi sau khi tham số đế hoặc đầu công tác thay đổi
-static void KinematicsDelta3DOFLinear_UpdateCache(KinematicsDelta3DOFLinear_t * const self) {
-    // Lưu tọa độ x khớp trụ theo hệ quy chiếu từng cánh tay
-    self->internal.Jx_i = self->internal.rangeBase;
-
-    // Tính tọa độ khớp ảo trục 1 tại góc 0 độ trong hệ quy chiếu global
-    self->internal.virtualJx[0] = self->internal.rangeBase - self->internal.rangeEffector;
-    // Khớp ảo trục 1 nằm trên trục X nên tọa độ y bằng 0
-    self->internal.virtualJy[0] = KF(0.0);
-
-    // Tính tọa độ khớp ảo trục 2 tại góc +120 độ trong hệ quy chiếu global
-    self->internal.virtualJx[1] = self->internal.virtualJx[0] * _cos120;
-    // Thành phần y khớp ảo trục 2 tại góc +120 độ
-    self->internal.virtualJy[1] = self->internal.virtualJx[0] * _sin120;
-
-    // Tính tọa độ khớp ảo trục 3 tại góc -120 độ trong hệ quy chiếu global
-    self->internal.virtualJx[2] = self->internal.virtualJx[0] * _cos120;
-    // Thành phần y khớp ảo trục 3 tại góc -120 độ
-    self->internal.virtualJy[2] = -self->internal.virtualJx[0] * _sin120;
-}
+static const int8_t ROBOT_DELTA_3DOF_PHI[DELTA3DOF_AXIS_COUNT] = {0, 120, -120};
 
 // Kiểm tra đầy đủ tính hợp lệ số học và hình học của bộ tham số robot Delta 3DOF Linear
 static uint8_t KinematicsDelta3DOFLinear_ValidateParams(Kinematics_Float_t rangeBase,
@@ -87,9 +66,6 @@ uint8_t KinematicsDelta3DOFLinear_Init(KinematicsDelta3DOFLinear_t * const self,
     // Lưu chiều dài tay thụ động
     self->internal.rangeArm = rangeArm;
 
-    // Cập nhật toàn bộ tọa độ cache phụ thuộc
-    KinematicsDelta3DOFLinear_UpdateCache(self);
-
     // Trả về trạng thái khởi tạo thành công
     return KINEMATICS_ERROR_NONE;
 }
@@ -112,8 +88,6 @@ uint8_t KinematicsDelta3DOFLinear_SetRangeBase(KinematicsDelta3DOFLinear_t * con
 
     // Cập nhật bán kính đế mới
     self->internal.rangeBase = rangeBase;
-    // Tính lại các tọa độ cache phụ thuộc vào bán kính đế
-    KinematicsDelta3DOFLinear_UpdateCache(self);
 
     // Trả về trạng thái thành công
     return KINEMATICS_ERROR_NONE;
@@ -148,8 +122,6 @@ uint8_t KinematicsDelta3DOFLinear_SetRangeEffector(KinematicsDelta3DOFLinear_t *
 
     // Cập nhật bán kính đầu công tác mới
     self->internal.rangeEffector = rangeEffector;
-    // Tính lại các tọa độ cache phụ thuộc vào bán kính đầu công tác
-    KinematicsDelta3DOFLinear_UpdateCache(self);
 
     // Trả về trạng thái thành công
     return KINEMATICS_ERROR_NONE;
@@ -182,7 +154,7 @@ uint8_t KinematicsDelta3DOFLinear_SetRangeArm(KinematicsDelta3DOFLinear_t * cons
         return status;
     }
 
-    // Cập nhật chiều dài tay thụ động mới (không ảnh hưởng cache khớp đế/ảo)
+    // Cập nhật chiều dài tay thụ động mới
     self->internal.rangeArm = rangeArm;
 
     // Trả về trạng thái thành công
@@ -254,7 +226,7 @@ uint8_t KinematicsDelta3DOFLinear_IK(const KinematicsDelta3DOFLinear_t * const s
     // Lặp tính vị trí khớp trượt cho từng cánh tay (0..2)
     for (uint8_t i = 0; i < DELTA3DOF_AXIS_COUNT; i++) {
         // Xoay điểm mục tiêu về hệ quy chiếu cục bộ của cánh tay thứ i
-        Passive_Rotation_120(&xE0, &yE0, &zE0, &_ROBOT_DELTA_3DOF_PHI[i],
+        Passive_Rotation_120(&xE0, &yE0, &zE0, &ROBOT_DELTA_3DOF_PHI[i],
                              &pointTarget[0], &pointTarget[1], &pointTarget[2]);
 
         // Tính biệt thức delta = L^2 - (R - xE0_i)^2 - yE0_i^2
@@ -343,8 +315,8 @@ uint8_t KinematicsDelta3DOFLinear_FK(const KinematicsDelta3DOFLinear_t * const s
 
     const Kinematics_Float_t coeffA = -(sqr(u2) + sqr(u3)) / (KF(6.0) * radiusR);
     const Kinematics_Float_t coeffB = (u2 + u3) / (KF(3.0) * radiusR);
-    const Kinematics_Float_t coeffC = (sqr(u2) - sqr(u3)) / (KF(2.0) * _sqrt3 * radiusR);
-    const Kinematics_Float_t coeffD = (u3 - u2) / (_sqrt3 * radiusR);
+    const Kinematics_Float_t coeffC = (sqr(u2) - sqr(u3)) / (KF(2.0) * KINEMATICS_SQRT3 * radiusR);
+    const Kinematics_Float_t coeffD = (u3 - u2) / (KINEMATICS_SQRT3 * radiusR);
 
     // Phương trình bậc hai rút gọn theo zTilde: alpha*zTilde^2 + 2*beta*zTilde + gamma = 0
     const Kinematics_Float_t coeffAPrime = coeffA - radiusR;
