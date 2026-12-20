@@ -207,53 +207,102 @@ uint8_t KinematicsDelta3DOFLinear_IK(const KinematicsDelta3DOFLinear_t * const s
                                      Kinematics_Float_t * const zJ1Target,
                                      Kinematics_Float_t * const zJ2Target,
                                      Kinematics_Float_t * const zJ3Target) {
-  // Kiểm tra con trỏ đối tượng đầu vào
-  if (self == NULL || xTarget == NULL || yTarget == NULL || zTarget == NULL ||
-      zJ1Target == NULL || zJ2Target == NULL || zJ3Target == NULL) {
-    // Trả về lỗi con trỏ NULL
-    return KINEMATICS_ERROR_INVALID_ARGUMENTS;
-  }
-
-  // Kiểm tra tính hợp lệ của bộ tham số hình học trong đối tượng robot
-  const uint8_t paramStatus = KinematicsDelta3DOFLinear_ValidateParams(self->internal.rangeBase,
-                                                                       self->internal.rangeEffector,
-                                                                       self->internal.rangeArm);
-  // Thoát sớm nếu đối tượng chưa khởi tạo hoặc tham số bị sai lệch (đảm bảo R = a - b > 0)
-  if (paramStatus != KINEMATICS_ERROR_NONE) {
-      // Trả về mã lỗi tham số tương ứng
-      return paramStatus;
-  }
-
-  Kinematics_Float_t pointTarget[3] = {0}; // x, y, z
-  // Mảng con trỏ hằng trỏ tới 3 biến đầu ra vị trí khớp trượt
-  Kinematics_Float_t * const zJiTarget[3] = {zJ1Target, zJ2Target, zJ3Target};
-
-  uint8_t i;
-  for (i = 0; i < 3; i++) {
-    // xoay điểm mục tiêu về hệ từng cánh tay
-    Passive_Rotation_120(xTarget, yTarget, zTarget, &_ROBOT_DELTA_3DOF_PHI[i],
-                         &pointTarget[0], &pointTarget[1], &pointTarget[2]);
-
-    Kinematics_Float_t delta =
-        sqr(self->internal.rangeArm) - /* L^2 */
-        sqr(self->internal.rangeBase - self->internal.rangeEffector - pointTarget[0]) - /* (a - b - xE0)^2 */
-        sqr(pointTarget[1]); /* (yE0)^2 */
-
-    // Tránh NaN khi điểm mục tiêu nằm ngoài tầm với (workspace)
-    if (delta < 0.0f) {
-      return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
+    // Kiểm tra các con trỏ đối tượng, đầu vào và đầu ra
+    if (self == NULL || xTarget == NULL || yTarget == NULL || zTarget == NULL ||
+        zJ1Target == NULL || zJ2Target == NULL || zJ3Target == NULL) {
+        // Trả về lỗi con trỏ NULL
+        return KINEMATICS_ERROR_INVALID_ARGUMENTS;
     }
+
+    // Lấy chiều dài tay thụ động L từ tham số robot
+    const Kinematics_Float_t lengthL = self->internal.rangeArm;
+    // Kiểm tra tính hợp lệ của bộ tham số hình học trong đối tượng robot
+    const uint8_t paramStatus = KinematicsDelta3DOFLinear_ValidateParams(self->internal.rangeBase,
+                                                                         self->internal.rangeEffector,
+                                                                         lengthL);
+    // Thoát sớm nếu đối tượng chưa khởi tạo hoặc tham số bị sai lệch (đảm bảo R = a - b > 0)
+    if (paramStatus != KINEMATICS_ERROR_NONE) {
+        // Trả về mã lỗi tham số tương ứng
+        return paramStatus;
+    }
+
+    // Đọc tọa độ X đầu vào vào biến cục bộ để đảm bảo an toàn khi trùng con trỏ
+    const Kinematics_Float_t xE0 = *xTarget;
+    // Đọc tọa độ Y đầu vào vào biến cục bộ
+    const Kinematics_Float_t yE0 = *yTarget;
+    // Đọc tọa độ Z đầu vào vào biến cục bộ
+    const Kinematics_Float_t zE0 = *zTarget;
+
+    // Chặn các giá trị tọa độ mục tiêu không hữu hạn (NaN hoặc +/-Inf)
+    if (!isfinite(xE0) || !isfinite(yE0) || !isfinite(zE0)) {
+        // Trả về lỗi đối số không hợp lệ
+        return KINEMATICS_ERROR_INVALID_ARGUMENTS;
+    }
+
+    // Tính bán kính hiệu dụng R = a - b
+    const Kinematics_Float_t radiusR = self->internal.rangeBase - self->internal.rangeEffector;
+    // Tính trước bình phương chiều dài tay thụ động L^2
+    const Kinematics_Float_t armSq = sqr(lengthL);
+    // Tính ngưỡng sai số số học cho phép tại biên tầm với
+    const Kinematics_Float_t deltaEps = armSq * KINEMATICS_EPS_SCALE;
+
+    // Bộ đệm tọa độ điểm mục tiêu sau phép quay thụ động về hệ từng cánh tay
+    Kinematics_Float_t pointTarget[3] = {KF(0.0), KF(0.0), KF(0.0)};
+    // Bộ đệm tạm vị trí 3 khớp trượt trước khi ghi đồng loạt ra đầu ra
+    Kinematics_Float_t zOut[DELTA3DOF_AXIS_COUNT] = {KF(0.0), KF(0.0), KF(0.0)};
+
+    // Lặp tính vị trí khớp trượt cho từng cánh tay (0..2)
+    for (uint8_t i = 0; i < DELTA3DOF_AXIS_COUNT; i++) {
+        // Xoay điểm mục tiêu về hệ quy chiếu cục bộ của cánh tay thứ i
+        Passive_Rotation_120(&xE0, &yE0, &zE0, &_ROBOT_DELTA_3DOF_PHI[i],
+                             &pointTarget[0], &pointTarget[1], &pointTarget[2]);
+
+        // Tính biệt thức delta = L^2 - (R - xE0_i)^2 - yE0_i^2
+        Kinematics_Float_t delta =
+            armSq - sqr(radiusR - pointTarget[0]) - sqr(pointTarget[1]);
+        // Chặn trường hợp tràn số (Inf/NaN) khi tọa độ mục tiêu quá lớn
+        if (!isfinite(delta)) {
+            // Trả về lỗi ngoài vùng làm việc nếu biệt thức không hữu hạn
+            return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
+        }
+
+        // Kiểm tra điểm mục tiêu nằm trong tầm với của cánh tay thứ i
+        if (delta < KF(0.0)) {
+            // Kẹp về 0 nếu giá trị âm chỉ do sai số làm tròn tại biên tiếp xúc
+            if (delta > -deltaEps) {
+                // Gán delta về 0 để tính nghiệm biên hợp lệ
+                delta = KF(0.0);
+            } else {
+                // Trả về lỗi ngoài vùng làm việc khi thanh thụ động không vươn tới
+                return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
+            }
+        }
 
 #ifdef KINEMATICS_DELTA3DOF_LINEAR_UP
-        Kinematics_Float_t lengthJiJiVirt = -KINEMATICS_SQRT(delta);
-#else  // KINEMATICS_DELTA3DOF_LINEAR_DOWN
-        Kinematics_Float_t lengthJiJiVirt = KINEMATICS_SQRT(delta);
-#endif //
+        // Nhánh UP: khớp trượt nằm phía dưới đầu công tác
+        const Kinematics_Float_t lengthJiJiVirt = -KINEMATICS_SQRT(delta);
+#else
+        // Nhánh mặc định DOWN: khớp trượt nằm phía trên đầu công tác
+        const Kinematics_Float_t lengthJiJiVirt = KINEMATICS_SQRT(delta);
+#endif
 
-        *zJiTarget[i] = pointTarget[2] + lengthJiJiVirt;
+        // Lưu tạm vị trí khớp trượt thứ i sau khi cộng với độ cao cục bộ
+        zOut[i] = pointTarget[2] + lengthJiJiVirt;
+        // Kiểm tra kết quả khớp trượt có hữu hạn trước khi tiếp tục
+        if (!isfinite(zOut[i])) {
+            // Trả về lỗi ngoài vùng làm việc nếu vị trí khớp không hữu hạn
+            return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
+        }
     }
 
-    // Chưa triển khai công thức động học nghịch, tạm trả về trạng thái hợp lệ
+    // Ghi đồng loạt vị trí khớp trượt 1 sau khi cả 3 nhánh đều hợp lệ
+    *zJ1Target = zOut[0];
+    // Ghi đồng loạt vị trí khớp trượt 2 sau khi cả 3 nhánh đều hợp lệ
+    *zJ2Target = zOut[1];
+    // Ghi đồng loạt vị trí khớp trượt 3 sau khi cả 3 nhánh đều hợp lệ
+    *zJ3Target = zOut[2];
+
+    // Trả về trạng thái tính toán động học nghịch thành công
     return KINEMATICS_ERROR_NONE;
 }
 
